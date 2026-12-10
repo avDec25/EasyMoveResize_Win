@@ -1,0 +1,57 @@
+name: Release Windows installer
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build tagged installer
+        run: |
+          $version = ([xml](Get-Content EasyMoveResize.csproj -Raw)).Project.PropertyGroup.Version
+          if ($env:GITHUB_REF_NAME -ne "v$version") {
+            throw "The tag must be v$version to match the project version."
+          }
+          ./installer/Build-Msi.ps1
+          "INSTALLER=dist/EasyMoveResize-$version-win-x64.msi" >> $env:GITHUB_ENV
+
+      - name: Verify Windows Installer can extract the application
+        run: |
+          $msi = (Resolve-Path $env:INSTALLER).Path
+          $image = Join-Path $env:RUNNER_TEMP 'EasyMoveResizeInstallerImage'
+          $log = Join-Path $env:RUNNER_TEMP 'EasyMoveResizeInstaller.log'
+          $process = Start-Process msiexec.exe -ArgumentList "/a `"$msi`" TARGETDIR=`"$image`" /qn /L*v `"$log`"" -PassThru -Wait
+          if ($process.ExitCode -ne 0) {
+            Get-Content -LiteralPath $log -Tail 100
+            throw "Windows Installer returned $($process.ExitCode)."
+          }
+          if (!(Get-ChildItem -LiteralPath $image -Filter EasyMoveResize.exe -Recurse)) {
+            throw 'Windows Installer image does not contain the application.'
+          }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EasyMoveResize-win-x64
+          path: ${{ env.INSTALLER }}
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create $env:GITHUB_REF_NAME $env:INSTALLER --verify-tag --generate-notes --title "Easy Move & Resize $env:GITHUB_REF_NAME"
+          if ($LASTEXITCODE -ne 0) { throw 'GitHub Release creation failed.' }
