@@ -43,6 +43,38 @@ jobs:
             throw 'Windows Installer image does not contain the application.'
           }
 
+      - name: Verify setup screens, installation, repair, and uninstall
+        run: |
+          $msi = (Resolve-Path $env:INSTALLER).Path
+          $installer = New-Object -ComObject WindowsInstaller.Installer
+          $database = $installer.OpenDatabase($msi, 0)
+          foreach ($dialog in @('WelcomeDlg', 'ProgressDlg', 'FinishedDlg', 'CancelledDlg', 'FailedDlg')) {
+            $view = $database.OpenView("SELECT ``Action`` FROM ``InstallUISequence`` WHERE ``Action`` = '$dialog'")
+            $view.Execute()
+            if (!$view.Fetch()) { throw "Missing setup screen: $dialog" }
+            $view.Close()
+          }
+          [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($database)
+          [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($installer)
+
+          $exe = Join-Path $env:LOCALAPPDATA 'EasyMoveResize/EasyMoveResize.exe'
+          $expectedVersion = ([xml](Get-Content EasyMoveResize.csproj -Raw)).Project.PropertyGroup.Version
+          foreach ($mode in @('install', 'repair', 'uninstall')) {
+            $log = Join-Path $env:RUNNER_TEMP "EasyMoveResize-$mode.log"
+            $arguments = if ($mode -eq 'uninstall') { "/x `"$msi`"" } else { "/i `"$msi`"" }
+            if ($mode -eq 'repair') { $arguments += ' REINSTALL=ALL REINSTALLMODE=omus' }
+            $process = Start-Process msiexec.exe -ArgumentList "$arguments /qn /norestart /L*v `"$log`"" -PassThru -Wait
+            if ($process.ExitCode -ne 0) {
+              Get-Content -LiteralPath $log -Tail 100
+              throw "$mode failed with Windows Installer code $($process.ExitCode)."
+            }
+            if ($mode -eq 'uninstall') {
+              if (Test-Path -LiteralPath $exe) { throw 'Uninstall left the application executable behind.' }
+            } elseif (!(Test-Path -LiteralPath $exe) -or (Get-Item -LiteralPath $exe).VersionInfo.FileVersion -ne "$expectedVersion.0") {
+              throw "$mode did not install the expected application version."
+            }
+          }
+
       - uses: actions/upload-artifact@v4
         with:
           name: EasyMoveResize-win-x64

@@ -97,6 +97,7 @@ try {
         "UpgradeCode`t$upgradeCode"
         "SecureCustomProperties`tOLDPRODUCTS;NEWERPRODUCT"
         "ARPNOMODIFY`t1"
+        "DefaultUIFont`tSetupFont"
     )
 
     Import-InstallerTable Directory @('Directory','Directory_Parent','DefaultDir') @('s72','S72','l255') @('Directory') @(
@@ -139,6 +140,64 @@ try {
 
     Import-InstallerTable LaunchCondition @('Condition','Description') @('s255','l255') @('Condition') @(
         "Installed OR NOT NEWERPRODUCT`tA newer version of Easy Move & Resize is already installed."
+    )
+
+    # Double-clicking an MSI uses full UI. Without an authored UI sequence,
+    # Windows Installer executes silently and exits without explaining the result.
+    Import-InstallerTable TextStyle @('TextStyle','FaceName','Size','Color','StyleBits') @('s72','l32','i2','I4','I2') @('TextStyle') @(
+        "SetupFont`tSegoe UI`t9`t0`t0"
+        "HeadingFont`tSegoe UI`t12`t0`t1"
+    )
+
+    $dialogs = @(
+        ,@('WelcomeDlg', 'Ready to install', 'Close Easy Move & Resize before continuing. Setup will install or repair the app for your Windows account. Click Install to continue.', 'Install')
+        ,@('FinishedDlg', 'Setup completed', 'Easy Move & Resize is installed. Open it from the Start menu. The app runs in the notification area; right-click its tray icon for settings.', 'Finish')
+        ,@('CancelledDlg', 'Setup cancelled', 'Setup was cancelled. Click Close to exit.', 'Close')
+        ,@('FailedDlg', 'Setup could not complete', 'Installation failed. Close the running app and try again. If the problem continues, run the installer with verbose logging to see the error.', 'Close')
+    )
+    $dialogRows = @()
+    $controlRows = @()
+    $eventRows = @()
+    foreach ($dialog in $dialogs) {
+        $id, $heading, $body, $button = $dialog
+        $nextControl = if ($id -eq 'WelcomeDlg') { 'Cancel' } else { 'Continue' }
+        $dialogRows += "$id`t50`t50`t340`t190`t3`t$product Setup`tContinue`tContinue`t$nextControl"
+        $controlRows += "$id`tHeading`tText`t18`t18`t304`t25`t3`t`t{\HeadingFont}$heading`t`t"
+        $controlRows += "$id`tBody`tText`t18`t55`t304`t85`t3`t`t$body`t`t"
+        $controlRows += "$id`tContinue`tPushButton`t225`t155`t95`t20`t3`t`t$button`t$nextControl`t"
+        if ($id -eq 'WelcomeDlg') {
+            $controlRows += "$id`tCancel`tPushButton`t120`t155`t95`t20`t3`t`tCancel`tContinue`t"
+            $eventRows += "$id`tCancel`tEndDialog`tExit`t1`t1"
+            $eventRows += "$id`tContinue`t[REINSTALL]`tALL`tInstalled AND NOT REMOVE`t1"
+            $eventRows += "$id`tContinue`t[REINSTALLMODE]`tomus`tInstalled AND NOT REMOVE`t2"
+        }
+        $eventRows += "$id`tContinue`tEndDialog`tReturn`t1`t3"
+    }
+
+    # Keep a modeless progress window visible while ExecuteAction installs files.
+    $dialogRows += "ProgressDlg`t50`t50`t340`t190`t1`t$product Setup`t`t`t"
+    $controlRows += "ProgressDlg`tHeading`tText`t18`t18`t304`t25`t3`t`t{\HeadingFont}Installing Easy Move & Resize`t`t"
+    $controlRows += "ProgressDlg`tBody`tText`t18`t55`t304`t45`t3`t`tPlease wait while setup applies the changes.`t`t"
+    $controlRows += "ProgressDlg`tProgress`tProgressBar`t18`t115`t304`t15`t65537`t`t`t`t"
+
+    Import-InstallerTable Dialog @('Dialog','HCentering','VCentering','Width','Height','Attributes','Title','Control_First','Control_Default','Control_Cancel') @('s72','i2','i2','i2','i2','i4','L128','S50','S50','S50') @('Dialog') $dialogRows
+    Import-InstallerTable Control @('Dialog_','Control','Type','X','Y','Width','Height','Attributes','Property','Text','Control_Next','Help') @('s72','s50','s20','i2','i2','i2','i2','i4','S72','L0','S50','L50') @('Dialog_','Control') $controlRows
+    Import-InstallerTable ControlEvent @('Dialog_','Control_','Event','Argument','Condition','Ordering') @('s72','s50','s50','l255','S255','I2') @('Dialog_','Control_','Event','Argument','Condition') $eventRows
+    Import-InstallerTable EventMapping @('Dialog_','Control_','Event','Attribute') @('s72','s50','s50','s50') @('Dialog_','Control_','Event') @(
+        "ProgressDlg`tProgress`tSetProgress`tProgress"
+    )
+    Import-InstallerTable InstallUISequence @('Action','Condition','Sequence') @('s72','S255','I2') @('Action') @(
+        "FindRelatedProducts`t`t25"
+        "LaunchConditions`t`t100"
+        "CostInitialize`t`t800"
+        "FileCost`t`t900"
+        "CostFinalize`t`t1000"
+        "WelcomeDlg`tNOT (REMOVE = `"ALL`")`t1230"
+        "ProgressDlg`t`t1290"
+        "ExecuteAction`t`t1300"
+        "FinishedDlg`tNOT (REMOVE = `"ALL`")`t-1"
+        "CancelledDlg`t`t-2"
+        "FailedDlg`t`t-3"
     )
 
     Import-InstallerTable InstallExecuteSequence @('Action','Condition','Sequence') @('s72','S255','I2') @('Action') @(

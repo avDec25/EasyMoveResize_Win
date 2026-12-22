@@ -5,7 +5,7 @@ Easy Move & Resize is a Windows 10/11 tray utility. It uses the .NET 8 Desktop R
 ## Install
 
 1. Install the [.NET 8 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/8.0) if it is missing.
-2. Run the `EasyMoveResize-<version>-win-x64.msi` from [GitHub Releases](https://github.com/avDec25/EasyMoveResize_Win/releases).
+2. Run the `EasyMoveResize-<version>-win-x64.msi` from [GitHub Releases](https://github.com/avDec25/EasyMoveResize_Win/releases), click **Install**, then **Finish** when setup completes.
 3. Open **Easy Move & Resize** from the Start menu.
 
 Setup installs the app for your Windows account. Close the tray app before installing an update or uninstalling it from **Settings > Apps > Installed apps**. If you enabled **Start at sign-in**, turn it off before uninstalling.
