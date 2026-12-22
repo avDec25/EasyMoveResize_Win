@@ -15,11 +15,6 @@ internal sealed class WindowGestures : IDisposable
     private bool hotkeyDown;
     private bool shortcutUsed;
     private bool menuMasked;
-    private bool leftWinPending;
-    private bool rightWinPending;
-    private bool leftWinUsed;
-    private bool rightWinUsed;
-    private long suppressStartUntil;
     private Point previousPoint;
     private Gesture? gesture;
     private Gesture? finishingGesture;
@@ -50,11 +45,8 @@ internal sealed class WindowGestures : IDisposable
     }
 
     public GestureHotkey Hotkey { get; private set; }
-    public int StartMenuDelaySeconds { get; set; } = 2;
 
     private bool Suspended { get; set; }
-    private bool SuppressStart => gesture is not null || finishingGesture is not null ||
-        Environment.TickCount64 < suppressStartUntil;
 
     public void Suspend()
     {
@@ -78,57 +70,8 @@ internal sealed class WindowGestures : IDisposable
             Keys logicalKey = LogicalKey(key);
             if (!Suspended)
                 TrackKeyboard(key, logicalKey, pressed);
-
-            if (logicalKey == Keys.LWin && HandleWinKey(key, pressed))
-                return 1;
-            if (logicalKey != Keys.LWin && pressed && (leftWinPending || rightWinPending) &&
-                (Suspended || !Hotkey.Contains(Keys.LWin) ||
-                    (!Hotkey.Contains(logicalKey) && logicalKey != Hotkey.ResizeKey)) &&
-                ReplayWinShortcut(key, data))
-                return 1;
         }
         return NativeMethods.CallNextHookEx(0, code, message, data);
-    }
-
-    private bool HandleWinKey(Keys key, bool pressed)
-    {
-        ref bool pending = ref (key == Keys.LWin ? ref leftWinPending : ref rightWinPending);
-        ref bool used = ref (key == Keys.LWin ? ref leftWinUsed : ref rightWinUsed);
-        if (pressed)
-        {
-            if (!pending && !IsDownPhysical(key) &&
-                (SuppressStart || (!Suspended && Hotkey.Contains(Keys.LWin))))
-            {
-                pending = true;
-                used = SuppressStart;
-            }
-            return pending;
-        }
-
-        if (!pending)
-            return false;
-        pending = false;
-        if (!used && !SuppressStart)
-            NativeMethods.SendKeyTap(key, 1);
-        used = false;
-        return true;
-    }
-
-    private bool ReplayWinShortcut(Keys key, nint data)
-    {
-        uint sent = NativeMethods.ReplayWinShortcut(leftWinPending, rightWinPending, key, data);
-        uint modifierCount = (leftWinPending ? 1u : 0u) + (rightWinPending ? 1u : 0u);
-        if (sent > 0 && leftWinPending)
-        {
-            leftWinPending = false;
-            leftWinUsed = false;
-        }
-        if (sent >= modifierCount)
-        {
-            rightWinPending = false;
-            rightWinUsed = false;
-        }
-        return sent > modifierCount;
     }
 
     private static Keys LogicalKey(Keys key) => key switch
@@ -175,12 +118,7 @@ internal sealed class WindowGestures : IDisposable
     private bool IsDown(Keys key, Keys eventKey = Keys.None, bool pressed = false)
     {
         bool PhysicalKeyDown(Keys physical) => physical == eventKey
-            ? pressed : physical switch
-            {
-                Keys.LWin when leftWinPending => true,
-                Keys.RWin when rightWinPending => true,
-                _ => IsDownPhysical(physical)
-            };
+            ? pressed : IsDownPhysical(physical);
 
         return key switch
         {
@@ -202,8 +140,7 @@ internal sealed class WindowGestures : IDisposable
                 hotkeyDown = false;
                 FinishGesture();
             }
-            else if (point != previousPoint &&
-                (!Hotkey.Contains(Keys.LWin) || leftWinPending || rightWinPending))
+            else if (point != previousPoint)
             {
                 TrackMovement(point, IsDown(Hotkey.ResizeKey));
                 previousPoint = point;
@@ -233,8 +170,6 @@ internal sealed class WindowGestures : IDisposable
         }
 
         gesture.Track(previousPoint, point, resize);
-        leftWinUsed |= leftWinPending;
-        rightWinUsed |= rightWinPending;
         if (!menuMasked && IsDown(Keys.Menu))
             menuMasked = NativeMethods.SendKeyTap(AltMaskKey, 0);
         updateTimer.Start();
@@ -276,16 +211,12 @@ internal sealed class WindowGestures : IDisposable
 
         finishingGesture = gesture;
         gesture = null;
-        suppressStartUntil = Environment.TickCount64 + StartMenuDelaySeconds * 1000L;
     }
 
     private void ApplyUpdates()
     {
         if (finishingGesture is not null && !finishingGesture.Apply())
-        {
             finishingGesture = null;
-            suppressStartUntil = Environment.TickCount64 + StartMenuDelaySeconds * 1000L;
-        }
         bool gesturePending = gesture?.Apply() == true;
         if (finishingGesture is null && !gesturePending)
             updateTimer.Stop();

@@ -64,20 +64,6 @@ internal static class NativeMethods
         return SendInput(2, inputs, sizeof(Input)) == 2;
     }
 
-    internal static unsafe uint ReplayWinShortcut(bool leftWin, bool rightWin, Keys key, nint hookData)
-    {
-        Input* inputs = stackalloc Input[3];
-        uint count = 0;
-        if (leftWin)
-            inputs[count++] = CreateKeyInput(Keys.LWin, 1);
-        if (rightWin)
-            inputs[count++] = CreateKeyInput(Keys.RWin, 1);
-        var input = CreateKeyInput(key, (uint)Marshal.ReadInt32(hookData, 8) & 1);
-        input.Data.Keyboard.ScanCode = (ushort)Marshal.ReadInt32(hookData, 4);
-        inputs[count++] = input;
-        return SendInput(count, inputs, sizeof(Input));
-    }
-
     private static Input CreateKeyInput(Keys key, uint flags) => new()
     {
         Type = 1,

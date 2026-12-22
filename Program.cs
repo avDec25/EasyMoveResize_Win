@@ -63,8 +63,6 @@ internal sealed class TrayApplication : ApplicationContext
     private const string RunValue = "EasyMoveResize";
     private const string SettingsKey = @"Software\EasyMoveResize";
     private const string HotkeyValue = "GestureHotkey";
-    private const string SuppressionDelayValue = "StartMenuDelaySeconds";
-    private static readonly int[] SuppressionDelays = [0, 1, 2, 3, 5, 10];
     private static readonly string LegacyStartupCommand = $"\"{Environment.ProcessPath}\"";
     private static readonly string StartupCommand = $"{LegacyStartupCommand} {Program.StartupArgument}";
 
@@ -75,14 +73,13 @@ internal sealed class TrayApplication : ApplicationContext
     private readonly ToolStripMenuItem moveHelp = new() { Enabled = false };
     private readonly ToolStripMenuItem resizeHelp = new() { Enabled = false };
     private readonly ToolStripMenuItem startup = new("Start at sign-in");
-    private readonly ToolStripMenuItem suppression = new("Start menu suppression");
 
     public TrayApplication()
     {
         trayIcon = LoadTrayIcon();
         try
         {
-            gestures = new WindowGestures(ReadHotkey()) { StartMenuDelaySeconds = ReadSuppressionDelay() };
+            gestures = new WindowGestures(ReadHotkey());
         }
         catch
         {
@@ -96,19 +93,6 @@ internal sealed class TrayApplication : ApplicationContext
         menu.Items.Add(resizeHelp);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Gesture shortcut…", null, (_, _) => EditHotkey());
-        foreach (int seconds in SuppressionDelays)
-        {
-            var option = new ToolStripMenuItem(seconds switch
-            {
-                0 => "During gesture only",
-                1 => "During and 1 second after",
-                _ => $"During and {seconds} seconds after"
-            }) { Tag = seconds };
-            option.Click += (_, _) => SetSuppressionDelay(seconds);
-            suppression.DropDownItems.Add(option);
-        }
-        RefreshSuppressionDelay();
-        menu.Items.Add(suppression);
         menu.Items.Add(startup);
         string version = typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!
             .InformationalVersion.Split('+')[0];
@@ -154,42 +138,6 @@ internal sealed class TrayApplication : ApplicationContext
         {
             return GestureHotkey.Default;
         }
-    }
-
-    private static int ReadSuppressionDelay()
-    {
-        try
-        {
-            using var key = Registry.CurrentUser.OpenSubKey(SettingsKey);
-            if (key?.GetValue(SuppressionDelayValue) is int seconds && SuppressionDelays.Contains(seconds))
-                return seconds;
-        }
-        catch (Exception exception) when (IsRegistryError(exception))
-        {
-        }
-        return 2;
-    }
-
-    private void SetSuppressionDelay(int seconds)
-    {
-        try
-        {
-            using var key = Registry.CurrentUser.CreateSubKey(SettingsKey);
-            key.SetValue(SuppressionDelayValue, seconds, RegistryValueKind.DWord);
-            gestures.StartMenuDelaySeconds = seconds;
-            RefreshSuppressionDelay();
-        }
-        catch (Exception exception) when (IsRegistryError(exception))
-        {
-            icon.ShowBalloonTip(4000, "Easy Move & Resize",
-                "Windows could not save the Start menu suppression delay.", ToolTipIcon.Error);
-        }
-    }
-
-    private void RefreshSuppressionDelay()
-    {
-        foreach (ToolStripMenuItem option in suppression.DropDownItems)
-            option.Checked = (int)option.Tag! == gestures.StartMenuDelaySeconds;
     }
 
     private void EditHotkey()

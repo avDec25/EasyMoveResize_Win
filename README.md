@@ -21,7 +21,7 @@ No mouse button is needed. The gesture selects the window under the pointer at t
 
 Right-click the **Easy Move & Resize** tray icon and choose **Gesture shortcut…** to select one or two keys. Hold both keys together for a two-key shortcut. The dialog and tray menu show the resulting move and resize shortcuts. Resize adds Shift by default, Ctrl if Shift is already selected, or Alt if both Shift and Ctrl are selected. Your choice is saved for your Windows account. Shortcut keys still reach the active app and may perform their usual actions there.
 
-**Start menu suppression** keeps a Win tap from opening Start during a move or resize and for two seconds afterward by default. Choose a different delay in the tray menu, or select **During gesture only**.
+Windows key presses pass through normally, including during and after a move or resize. Releasing the Windows key can open Start.
 
 Use the same tray menu to toggle **Start at sign-in** or select **Exit**. If the icon is hidden, check the notification-area overflow or open the executable again to bring up the running app's menu. Enable startup after placing the app in its permanent location.
 
