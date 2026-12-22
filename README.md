@@ -12,10 +12,12 @@ Setup installs the app for your Windows account. Close the tray app before insta
 
 ## Gestures
 
+The default shortcut is Ctrl. A previously saved shortcut remains in effect after updating.
+
 | Gesture | Action |
 | --- | --- |
-| Hold either Windows key and move the pointer | Move the window under the pointer |
-| Hold Windows + Shift and move the pointer | Resize from the right edge, bottom edge, or both, depending on pointer movement |
+| Hold either Ctrl key and move the pointer | Move the window under the pointer |
+| Hold Ctrl + Shift and move the pointer | Resize from the right edge, bottom edge, or both, depending on pointer movement |
 
 No mouse button is needed. The gesture selects the window under the pointer at the start of the movement. Moving or resizing that window brings it to the foreground and raises it above other regular windows. Over the desktop, the gesture uses the foreground window. Releasing any required shortcut key ends the gesture. Maximized windows are restored before they move or resize. Windows security can restrict interaction with elevated apps.
 

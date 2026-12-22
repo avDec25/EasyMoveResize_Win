@@ -2,7 +2,7 @@ namespace EasyMoveResize;
 
 internal readonly record struct GestureHotkey(Keys First, Keys Second = Keys.None)
 {
-    public static GestureHotkey Default => new(Keys.LWin);
+    public static GestureHotkey Default => new(Keys.ControlKey);
 
     public static IReadOnlyList<Keys> Choices { get; } =
     [
